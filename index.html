@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Foco + Ritmo — Pomodoro com Metrônomo Cognitivo</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f12;--surface:#1a1a21;--surface2:#22222c;--border:#2e2e3a;
+  --text:#e8e8f0;--muted:#7a7a8c;--accent:#7f77dd;--accent2:#1d9e75;
+  --warn:#ef9f27;--danger:#e24b4a;--r:12px
+}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:1.5rem 1rem 3rem;font-size:15px}
+.app{width:100%;max-width:420px;display:flex;flex-direction:column;gap:1rem}
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:1.25rem}
+.card-sm{padding:1rem}
+.label{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:3px 10px;border-radius:99px}
+.badge-focus{background:#3c3489;color:#cbc8f4}
+.badge-break{background:#085041;color:#9fe1cb}
+.badge-idle{background:#2e2e3a;color:#7a7a8c}
+.timer-display{font-size:56px;font-weight:300;letter-spacing:.02em;text-align:center;font-variant-numeric:tabular-nums;color:var(--text);line-height:1}
+.timer-sub{font-size:13px;color:var(--muted);text-align:center;margin-top:.4rem}
+.progress-bar{height:3px;background:var(--border);border-radius:99px;overflow:hidden;margin:.75rem 0}
+.progress-fill{height:100%;border-radius:99px;transition:width .5s linear;background:var(--accent)}
+.progress-fill.brk{background:var(--accent2)}
+.btn-row{display:flex;gap:.5rem;justify-content:center}
+.btn{border:0.5px solid var(--border);background:transparent;color:var(--text);font-size:14px;font-weight:500;padding:.6rem 1.2rem;border-radius:8px;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--surface2);border-color:#444}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#6a62c5}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.cycles-row{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--border);transition:background .3s}
+.dot.done{background:var(--accent)}
+.bpm-big{font-size:34px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums}
+.bpm-unit{font-size:13px;color:var(--muted);margin-left:4px}
+.metro-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.pulse{width:9px;height:9px;border-radius:50%;background:var(--border);display:inline-block;transition:transform .05s,background .05s}
+.pulse.beat{background:var(--accent);transform:scale(1.5)}
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.preset-btn{border:0.5px solid var(--border);background:transparent;color:var(--muted);font-size:12px;padding:.5rem .75rem;border-radius:8px;cursor:pointer;text-align:left;transition:all .15s;line-height:1.4}
+.preset-btn:hover{background:var(--surface2);color:var(--text)}
+.preset-btn.active{border-color:var(--accent);color:var(--accent);background:#1e1c30}
+.pname{font-weight:500;display:block}
+.pbpm{font-size:11px;opacity:.7;display:block}
+.stat-row{display:flex;gap:.5rem}
+.stat-card{flex:1;background:var(--surface2);border-radius:8px;padding:.75rem;text-align:center}
+.stat-val{font-size:20px;font-weight:500}
+.stat-lbl{font-size:11px;color:var(--muted);margin-top:2px}
+.srow{display:flex;align-items:center;justify-content:space-between;padding:.3rem 0;font-size:13px}
+.srow label{color:var(--muted)}
+input[type=number]{background:var(--surface2);border:0.5px solid var(--border);color:var(--text);font-size:14px;padding:.3rem .5rem;border-radius:6px;width:52px;text-align:center}
+.chevron{font-size:11px;transition:transform .2s;display:inline-block}
+.chevron.open{transform:rotate(180deg)}
+.toggle-panel{display:none}
+.toggle-panel.open{display:block}
+.divider{height:0.5px;background:var(--border);margin:.5rem 0}
+.shortcut{font-size:11px;color:var(--muted);text-align:center;margin-top:.5rem}
+.sound-row{display:flex;gap:.5rem;align-items:center;margin-top:.25rem}
+.sound-btn{border:0.5px solid var(--border);background:transparent;color:var(--muted);font-size:12px;padding:.35rem .7rem;border-radius:6px;cursor:pointer;transition:all .15s}
+.sound-btn:hover{background:var(--surface2);color:var(--text)}
+.sound-btn.active{border-color:var(--accent2);color:var(--accent2);background:#0d2420}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div style="display:flex;justify-content:space-between;align-items:center;padding:.25rem 0">
+  <div>
+    <div style="font-size:17px;font-weight:500">Foco + Ritmo</div>
+    <div style="font-size:12px;color:var(--muted)">Pomodoro com metrônomo cognitivo</div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem">
+    <div>
+      <div class="label">sessão atual</div>
+      <span class="badge badge-idle" id="stateBadge">Parado</span>
+    </div>
+    <div style="text-align:right">
+      <div class="label">ciclo</div>
+      <div id="cycleCount" style="font-size:14px;font-weight:500">1 / 4</div>
+    </div>
+  </div>
+  <div class="timer-display" id="timerDisplay">25:00</div>
+  <div class="timer-sub" id="timerSub">Pronto para começar</div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  <div class="cycles-row" id="cyclesRow"></div>
+  <div class="btn-row" style="margin-top:1rem">
+    <button class="btn primary" id="btnStart" onclick="startStop()">▶ Iniciar</button>
+    <button class="btn" onclick="skipPhase()">↷ Pular</button>
+    <button class="btn danger" onclick="resetTimer()">↺</button>
+  </div>
+  <div class="shortcut">Espaço = iniciar/pausar &nbsp;·&nbsp; R = resetar &nbsp;·&nbsp; N = pular</div>
+</div>
+
+<div class="card card-sm">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem">
+    <div>
+      <div class="label">metrônomo cognitivo</div>
+      <div class="metro-status">
+        <span class="pulse" id="pulse"></span>
+        <span id="metroTxt">inativo</span>
+      </div>
+    </div>
+    <div class="bpm-big" id="bpmDisplay">70<span class="bpm-unit">bpm</span></div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:.75rem">
+    <span style="font-size:12px;color:var(--muted)">40</span>
+    <input type="range" id="bpmSlider" min="40" max="120" value="70" step="1" oninput="setBpm(+this.value)" style="flex:1;accent-color:var(--accent)">
+    <span style="font-size:12px;color:var(--muted)">120</span>
+  </div>
+
+  <div class="preset-grid" style="margin-bottom:.75rem">
+    <button class="preset-btn" id="p-leitura" onclick="applyPreset(60,'Leitura','leitura')">
+      <span class="pname">Leitura</span><span class="pbpm">55–65 bpm</span>
+    </button>
+    <button class="preset-btn" id="p-escrita" onclick="applyPreset(70,'Escrita','escrita')">
+      <span class="pname">Escrita</span><span class="pbpm">65–75 bpm</span>
+    </button>
+    <button class="preset-btn active" id="p-tecnico" onclick="applyPreset(80,'Técnico','tecnico')">
+      <span class="pname">Técnico</span><span class="pbpm">75–90 bpm</span>
+    </button>
+    <button class="preset-btn" id="p-backlog" onclick="applyPreset(92,'Backlog','backlog')">
+      <span class="pname">Backlog</span><span class="pbpm">85–100 bpm</span>
+    </button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:.5rem">
+    <div style="font-size:12px;color:var(--muted)">Som</div>
+    <div class="sound-row">
+      <button class="sound-btn active" id="s-wood" onclick="setSoundType('wood')">Madeira</button>
+      <button class="sound-btn" id="s-click" onclick="setSoundType('click')">Clique</button>
+      <button class="sound-btn" id="s-soft" onclick="setSoundType('soft')">Suave</button>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;margin-top:.75rem">
+    <span style="font-size:13px;color:var(--muted)">Vol</span>
+    <input type="range" id="volSlider" min="0" max="100" value="22" step="1" oninput="setVol(+this.value)" style="flex:1;accent-color:var(--accent2)">
+    <span style="font-size:12px;color:var(--muted);min-width:28px;text-align:right" id="volDisplay">22%</span>
+  </div>
+  <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:.3rem">Recomendado: 15–30% (som periférico)</div>
+</div>
+
+<div class="card card-sm">
+  <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="toggleCfg()">
+    <span style="font-size:13px;font-weight:500">Configurações</span>
+    <span class="chevron" id="chevron">▼</span>
+  </div>
+  <div class="toggle-panel" id="cfgPanel">
+    <div style="margin-top:.75rem;display:flex;flex-direction:column;gap:.25rem">
+      <div class="srow"><label>Foco (min)</label><input type="number" id="cFocus" value="25" min="1" max="60" onchange="updateCfg()"></div>
+      <div class="srow"><label>Pausa curta (min)</label><input type="number" id="cShort" value="5" min="1" max="30" onchange="updateCfg()"></div>
+      <div class="srow"><label>Pausa longa (min)</label><input type="number" id="cLong" value="20" min="5" max="60" onchange="updateCfg()"></div>
+      <div class="srow"><label>Ciclos até pausa longa</label><input type="number" id="cCycles" value="4" min="2" max="8" onchange="updateCfg()"></div>
+    </div>
+  </div>
+</div>
+
+<div class="stat-row">
+  <div class="stat-card"><div class="stat-val" id="sPom">0</div><div class="stat-lbl">pomodoros hoje</div></div>
+  <div class="stat-card"><div class="stat-val" id="sMin">0m</div><div class="stat-lbl">tempo focado</div></div>
+  <div class="stat-card"><div class="stat-val" id="sPreset">Técnico</div><div class="stat-lbl">preset ativo</div></div>
+</div>
+
+</div>
+
+<script>
+let cfg={focus:25,short:5,long:20,cycles:4};
+let phase='idle',running=false,remaining=25*60,total=25*60,cycleNum=1;
+let pomsDone=0,minFocused=0;
+let ticker=null;
+let bpm=70,vol=0.22,soundType='wood';
+let actPreset='tecnico',presetName='Técnico';
+let audioCtx=null,scheduler=null,nextBeat=0;
+let pulseEl=document.getElementById('pulse');
+let pulseTmo=null;
+
+function ac(){
+  if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playWood(t,ctx){
+  const buf=ctx.createBuffer(1,ctx.sampleRate*0.12,ctx.sampleRate);
+  const data=buf.getChannelData(0);
+  const sr=ctx.sampleRate;
+  for(let i=0;i<data.length;i++){
+    const env=Math.exp(-i/(sr*0.018));
+    const f1=Math.sin(2*Math.PI*400*(i/sr));
+    const f2=Math.sin(2*Math.PI*800*(i/sr))*0.4;
+    const noise=(Math.random()*2-1)*0.15;
+    data[i]=(f1+f2+noise)*env;
+  }
+  const src=ctx.createBufferSource();
+  const gain=ctx.createGain();
+  src.buffer=buf;
+  src.connect(gain);gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(vol*1.1,t);
+  src.start(t);
+}
+
+function playClick(t,ctx){
+  const buf=ctx.createBuffer(1,ctx.sampleRate*0.08,ctx.sampleRate);
+  const data=buf.getChannelData(0);
+  const sr=ctx.sampleRate;
+  for(let i=0;i<data.length;i++){
+    const env=Math.exp(-i/(sr*0.008));
+    const f=Math.sin(2*Math.PI*1200*(i/sr));
+    const noise=(Math.random()*2-1)*0.3;
+    data[i]=(f*0.7+noise*0.3)*env;
+  }
+  const src=ctx.createBufferSource();
+  const gain=ctx.createGain();
+  src.buffer=buf;
+  src.connect(gain);gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(vol,t);
+  src.start(t);
+}
+
+function playSoft(t,ctx){
+  const osc=ctx.createOscillator();
+  const gain=ctx.createGain();
+  osc.connect(gain);gain.connect(ctx.destination);
+  osc.type='sine';
+  osc.frequency.setValueAtTime(330,t);
+  osc.frequency.exponentialRampToValueAtTime(220,t+0.06);
+  gain.gain.setValueAtTime(0,t);
+  gain.gain.linearRampToValueAtTime(vol*0.4,t+0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+  osc.start(t);osc.stop(t+0.1);
+}
+
+function scheduleSound(t,ctx){
+  if(soundType==='wood') playWood(t,ctx);
+  else if(soundType==='click') playClick(t,ctx);
+  else playSoft(t,ctx);
+}
+
+function metroLoop(){
+  const ctx=ac();const now=ctx.currentTime;
+  const interval=60/bpm;
+  while(nextBeat<now+0.2){
+    scheduleSound(nextBeat,ctx);
+    const delay=(nextBeat-now)*1000;
+    if(delay>=0&&delay<300){
+      const d=delay;
+      setTimeout(()=>{
+        clearTimeout(pulseTmo);
+        pulseEl.classList.add('beat');
+        pulseTmo=setTimeout(()=>pulseEl.classList.remove('beat'),100);
+      },Math.max(0,d));
+    }
+    nextBeat+=interval;
+  }
+}
+
+function startMetro(){
+  stopMetro();
+  const ctx=ac();nextBeat=ctx.currentTime+0.05;
+  scheduler=setInterval(metroLoop,80);
+  document.getElementById('metroTxt').textContent='ativo — '+bpm+' bpm';
+  pulseEl.style.background='var(--accent)';
+}
+
+function stopMetro(){
+  if(scheduler){clearInterval(scheduler);scheduler=null;}
+  pulseEl.classList.remove('beat');
+  pulseEl.style.background='var(--border)';
+  document.getElementById('metroTxt').textContent=phase==='focus'?'pausado':'inativo nas pausas';
+}
+
+function setBpm(v){
+  bpm=v;
+  document.getElementById('bpmDisplay').innerHTML=v+'<span class="bpm-unit">bpm</span>';
+  document.getElementById('bpmSlider').value=v;
+  if(scheduler) document.getElementById('metroTxt').textContent='ativo — '+v+' bpm';
+}
+
+function setVol(v){vol=v/100;document.getElementById('volDisplay').textContent=v+'%';}
+
+function setSoundType(t){
+  soundType=t;
+  ['wood','click','soft'].forEach(s=>{
+    document.getElementById('s-'+s).classList.toggle('active',s===t);
+  });
+  if(audioCtx) scheduleSound(ac().currentTime+0.05,ac());
+}
+
+function applyPreset(b,name,id){
+  setBpm(b);presetName=name;actPreset=id;
+  document.querySelectorAll('.preset-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('p-'+id).classList.add('active');
+  document.getElementById('sPreset').textContent=name;
+}
+
+function pad(n){return String(n).padStart(2,'0');}
+
+function renderTimer(){
+  const m=Math.floor(remaining/60),s=remaining%60;
+  document.getElementById('timerDisplay').textContent=pad(m)+':'+pad(s);
+  const pct=(1-remaining/total)*100;
+  const fill=document.getElementById('progressFill');
+  fill.style.width=pct+'%';
+  fill.className='progress-fill'+(phase==='focus'?'':' brk');
+  document.getElementById('cycleCount').textContent=cycleNum+' / '+cfg.cycles;
+  buildDots();
+}
+
+function buildDots(){
+  const row=document.getElementById('cyclesRow');row.innerHTML='';
+  for(let i=1;i<=cfg.cycles;i++){
+    const d=document.createElement('div');
+    d.className='dot';
+    if(i<cycleNum) d.style.background='var(--accent)';
+    else if(i===cycleNum&&phase==='focus') d.style.background='var(--accent)';
+    row.appendChild(d);
+  }
+}
+
+function setPhaseUI(label,cls,sub){
+  const b=document.getElementById('stateBadge');b.textContent=label;b.className='badge '+cls;
+  document.getElementById('timerSub').textContent=sub;
+}
+
+function playDone(){
+  const ctx=ac();const t=ctx.currentTime;
+  [0,0.18,0.36].forEach((dt,i)=>{
+    const osc=ctx.createOscillator();const g=ctx.createGain();
+    osc.connect(g);g.connect(ctx.destination);
+    osc.type='sine';
+    osc.frequency.setValueAtTime([520,660,780][i],t+dt);
+    g.gain.setValueAtTime(0.22,t+dt);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dt+0.25);
+    osc.start(t+dt);osc.stop(t+dt+0.26);
+  });
+}
+
+function nextPhase(){
+  stopMetro();playDone();
+  if(phase==='focus'){
+    minFocused+=cfg.focus;pomsDone++;
+    document.getElementById('sPom').textContent=pomsDone;
+    document.getElementById('sMin').textContent=minFocused+'m';
+    const isLong=cycleNum%cfg.cycles===0;
+    phase=isLong?'long':'short';
+    remaining=(isLong?cfg.long:cfg.short)*60;total=remaining;
+    setPhaseUI(isLong?'Pausa longa':'Pausa curta','badge badge-break',isLong?'Descanse bem!':'Respire, hidrate-se');
+  } else {
+    if(cycleNum%cfg.cycles===0) cycleNum=1; else cycleNum++;
+    phase='focus';remaining=cfg.focus*60;total=cfg.focus*60;
+    setPhaseUI('Foco','badge badge-focus','Metrônomo ativo');
+    startMetro();
+  }
+  running=false;
+  document.getElementById('btnStart').textContent='▶ Iniciar';
+  document.getElementById('btnStart').className='btn primary';
+  renderTimer();
+}
+
+function startStop(){
+  const btn=document.getElementById('btnStart');
+  if(!running){
+    ac();running=true;
+    btn.textContent='⏸ Pausar';btn.className='btn';
+    if(phase==='idle'){
+      phase='focus';remaining=cfg.focus*60;total=cfg.focus*60;
+      setPhaseUI('Foco','badge badge-focus','Metrônomo ativo');
+    }
+    if(phase==='focus') startMetro();
+    ticker=setInterval(()=>{
+      remaining--;renderTimer();
+      if(remaining<=0){clearInterval(ticker);ticker=null;nextPhase();}
+    },1000);
+  } else {
+    clearInterval(ticker);ticker=null;running=false;
+    btn.textContent='▶ Continuar';btn.className='btn primary';
+    stopMetro();
+    if(phase==='focus') setPhaseUI('Foco (pausado)','badge badge-idle','Timer pausado');
+  }
+}
+
+function skipPhase(){
+  clearInterval(ticker);ticker=null;running=false;
+  document.getElementById('btnStart').textContent='▶ Iniciar';
+  document.getElementById('btnStart').className='btn primary';
+  nextPhase();
+}
+
+function resetTimer(){
+  clearInterval(ticker);ticker=null;running=false;
+  stopMetro();phase='idle';cycleNum=1;
+  remaining=cfg.focus*60;total=cfg.focus*60;
+  setPhaseUI('Parado','badge badge-idle','Pronto para começar');
+  document.getElementById('btnStart').textContent='▶ Iniciar';
+  document.getElementById('btnStart').className='btn primary';
+  renderTimer();
+}
+
+function updateCfg(){
+  if(running) return;
+  cfg.focus=parseInt(document.getElementById('cFocus').value)||25;
+  cfg.short=parseInt(document.getElementById('cShort').value)||5;
+  cfg.long=parseInt(document.getElementById('cLong').value)||20;
+  cfg.cycles=parseInt(document.getElementById('cCycles').value)||4;
+  if(phase==='idle'){remaining=cfg.focus*60;total=cfg.focus*60;}
+  renderTimer();
+}
+
+function toggleCfg(){
+  document.getElementById('cfgPanel').classList.toggle('open');
+  document.getElementById('chevron').classList.toggle('open');
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.code==='Space'){e.preventDefault();startStop();}
+  if(e.code==='KeyR') resetTimer();
+  if(e.code==='KeyN') skipPhase();
+});
+
+applyPreset(70,'Técnico','tecnico');
+renderTimer();buildDots();
+</script>
+</body>
+</html>
